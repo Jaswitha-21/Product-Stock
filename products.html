@@ -1,0 +1,183 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Inventory System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="sidebar">
+    <h2><i class="fas fa-boxes"></i> Inventory</h2>
+    <a href="dashboard.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+    <a href="add-product.html"><i class="fas fa-plus-circle"></i> Add Product</a>
+    <a href="products.html" class="active"><i class="fas fa-list"></i> View Products</a>
+    <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+</div>
+
+<div class="main">
+    <div class="welcome-card">
+        <h2><i class="fas fa-box"></i> Product Management</h2>
+        <p>Manage your inventory products efficiently</p>
+    </div>
+
+    <div class="search-section">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="flex-grow-1">
+                <input type="text" id="searchInput" placeholder="Search products by name..." class="form-control">
+            </div>
+            <button id="searchBtn" class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
+            <a href="dashboard.html" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th><i class="fas fa-hashtag"></i> ID</th>
+                    <th><i class="fas fa-tag"></i> Product Name</th>
+                    <th><i class="fas fa-dollar-sign"></i> Price</th>
+                    <th><i class="fas fa-cubes"></i> Quantity</th>
+                    <th><i class="fas fa-cogs"></i> Actions</th>
+                </tr>
+            </thead>
+            <tbody id="productsTable">
+                <tr>
+                    <td colspan="5" class="text-center loading"><i class="fas fa-spinner fa-spin"></i> Loading products...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editModalLabel"><i class="fas fa-edit"></i> Edit Product</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editForm">
+                    <input type="hidden" id="editId">
+                    <div class="mb-3">
+                        <label for="editName" class="form-label"><i class="fas fa-tag"></i> Product Name</label>
+                        <input type="text" id="editName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editPrice" class="form-label"><i class="fas fa-dollar-sign"></i> Price</label>
+                        <input type="number" id="editPrice" class="form-control" step="0.01" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editQuantity" class="form-label"><i class="fas fa-cubes"></i> Quantity</label>
+                        <input type="number" id="editQuantity" class="form-control" min="0" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Update Product</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let editModal;
+
+async function checkAuth() {
+    try {
+        const response = await fetch('http://localhost:3000/api/auth/session');
+        const data = await response.json();
+        if (!data.success) {
+            window.location.href = 'login.html';
+        } else {
+            loadProducts();
+        }
+    } catch (error) {
+        window.location.href = 'login.html';
+    }
+}
+
+async function loadProducts(search = '') {
+    try {
+        const url = search ? `http://localhost:3000/api/products/fetch?search=${encodeURIComponent(search)}` : 'http://localhost:3000/api/products/fetch';
+        const response = await fetch(url);
+        const data = await response.json();
+        if (data.success) {
+            renderProducts(data.data);
+        }
+    } catch (error) {
+        console.error('Error loading products:', error);
+    }
+}
+
+function renderProducts(products) {
+    const tbody = document.getElementById('productsTable');
+    if (products.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">No products found</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = products.map(p => `
+        <tr>
+            <td>${p.product_id}</td>
+            <td>${p.product_name}</td>
+            <td>$${parseFloat(p.price).toFixed(2)}</td>
+            <td>${p.quantity}</td>
+            <td>
+                <button class="btn btn-sm btn-warning me-2" onclick="openEditModal(${p.product_id}, '${p.product_name.replace(/'/g, "\\'")}', ${p.price}, ${p.quantity})">Edit</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteProduct(${p.product_id})">Delete</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function openEditModal(id, name, price, quantity) {
+    document.getElementById('editId').value = id;
+    document.getElementById('editName').value = name;
+    document.getElementById('editPrice').value = price;
+    document.getElementById('editQuantity').value = quantity;
+    editModal = new bootstrap.Modal(document.getElementById('editModal'));
+    editModal.show();
+}
+
+async function deleteProduct(id) {
+    if (!confirm('Are you sure you want to delete this product?')) return;
+    try {
+        const response = await fetch(`http://localhost:3000/api/products/delete/${id}`, { method: 'DELETE' });
+        const data = await response.json();
+        if (data.success) {
+            loadProducts();
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+document.getElementById('searchBtn').addEventListener('click', () => {
+    const query = document.getElementById('searchInput').value;
+    loadProducts(query);
+});
+
+document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+        const response = await fetch('http://localhost:3000/api/auth/logout');
+        const data = await response.json();
+        if (data.success) window.location.href = 'login.html';
+    } catch (error) {
+        console.error('Logout error:', error);
+    }
+});
+
+checkAuth();
+</script>
+
+</body>
+</html>
